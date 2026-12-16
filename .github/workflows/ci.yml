@@ -28,18 +28,19 @@ jobs:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest-known"
           
-      - name: Install dependencies
+      - name: Install development dependencies
+        if: matrix.integration == false
         run: uv sync --locked --extra dev
 
       - name: Run type checks
         if: matrix.integration == false
         run: |
-          uv run pyright
-          uv run basedpyright
+          uv run --locked --extra dev pyright
+          uv run --locked --extra dev basedpyright
           
       - name: Run pytest
         run: |
@@ -47,7 +48,7 @@ jobs:
             export TREETOP_REST_VERSION=v0.3.0
             export TREETOP_REST_IMAGE=ghcr.io/treetop-policy-engine/treetop-rest@sha256:69d8cde73510f0219a0359f5baa5cf049f98b8eab87148540e72ac385725c772
             docker compose -f docker-compose.integration.yml pull
-            uv run pytest -m integration
+            uv run --locked --group integration pytest tests/test_integration.py -m integration
           else
-            uv run pytest
+            uv run --locked --extra dev pytest
           fi

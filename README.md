@@ -299,16 +299,16 @@ This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
 uv sync --extra dev
 
 # Run tests
-uv run pytest
+uv run --locked --extra dev pytest
 
-# Run integration tests (requires Docker & Docker Compose)
-uv run pytest -m integration
+# Run integration tests with HTTPX 0.29 (requires Docker and Docker Compose)
+uv run --locked --group integration pytest tests/test_integration.py -m integration
 
 # Or test a server already listening on http://localhost:10101
-TREETOP_INTEGRATION_EXTERNAL_SERVER=1 uv run pytest -m integration
+TREETOP_INTEGRATION_EXTERNAL_SERVER=1 uv run --locked --group integration pytest tests/test_integration.py -m integration
 
 # Exercise the performance benchmarks locally
-uv run pytest benchmarks --codspeed -m benchmark
+uv run --locked --extra dev pytest benchmarks --codspeed -m benchmark
 
 # Add a new dependency
 uv add package-name

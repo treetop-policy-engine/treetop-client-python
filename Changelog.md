@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Security
+
+- **Breaking change.** Sync and async uploads require HTTPS for tokens outside
+  localhost and loopback IPs. For isolated HTTP tests only, pass
+  `danger_allow_insecure_uploads=True`. Use a plain HTTP(S) base URL without
+  credentials, query or fragment and a printable ASCII token without outer whitespace.
+  Rotate credentials previously sent over untrusted HTTP.
+
 ## [0.1.3] - 2026-12-16
 
 ### Changed

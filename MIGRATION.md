@@ -1,5 +1,14 @@
 # Migration guide
 
+## Python 0.2.0 upload transport
+
+Use an absolute HTTP(S) base URL without embedded credentials, query or fragment.
+Send printable ASCII upload tokens without surrounding whitespace over HTTPS.
+Localhost and loopback IPs still support HTTP. For isolated remote tests only,
+use `TreeTopClient("http://test.example", danger_allow_insecure_uploads=True)`.
+This explicitly permits plaintext credentials. Rotate tokens previously exposed
+on untrusted connections. Both asynchronous and synchronous methods use the same check.
+
 ## Python 0.1.3 with REST 0.4.0
 
 Install `treetop-client==0.1.3` with Python 3.12 or later. Both HTTPX 0.28.1

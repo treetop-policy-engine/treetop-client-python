@@ -13,8 +13,9 @@ Python ≥ 3.12, zero runtime deps beyond HTTPX.
 - **Full Async Support**: Async/await support for all API methods
 - **Type Safe**: Fully type-hinted dataclasses for requests and responses
 - **Version Tracking**: Access policy version information (hash and loaded_at timestamp)
-- **Treetop REST 0.3.0**: One strict contract with complete state versions and operational metadata.
-  This is a breaking release; see [MIGRATION.md](MIGRATION.md).
+- **Treetop REST 0.4.0**: One strict contract with complete state versions and operational metadata.
+  REST 0.4.0 requires rebuilt and re-signed archives. The Python API is unchanged.
+  See [MIGRATION.md](MIGRATION.md).
 - **Request Context**: Pass request-scoped Cedar context attributes during authorization
 
 ## Basic Usage (Single Request)
@@ -314,7 +315,7 @@ uv run --locked --extra dev pytest benchmarks --codspeed -m benchmark
 uv add package-name
 
 # Add a dev dependency
-uv add --dev package-name
+uv add --optional dev package-name
 ```
 
 CPU-sensitive request construction, serialization, response parsing, policy lookup,

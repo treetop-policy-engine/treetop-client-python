@@ -1,10 +1,11 @@
 # Migration guide
 
-## HTTPX 0.29 support
+## Python 0.1.3 with REST 0.4.0
 
-Applications may upgrade HTTPX to 0.29. Use the `dev` extra for unit tests
-and the separate `integration` dependency group for live tests as shown in the
-README. The mock plugin still requires HTTPX 0.28.
+Install `treetop-client==0.1.3` with Python 3.12 or later. Both HTTPX 0.28.1
+and 0.29 are supported. Use the `dev` extra for unit tests and the separate
+`integration` dependency group for live tests as shown in the README.
+Rebuild and re-sign policy archives with Bundle CLI 0.5.0 before upgrading REST.
 
 ## Python 0.1.2 with REST 0.3.0
 

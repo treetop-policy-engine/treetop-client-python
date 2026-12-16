@@ -45,8 +45,8 @@ jobs:
       - name: Run pytest
         run: |
           if [ "${{ matrix.integration }}" = "true" ]; then
-            export TREETOP_REST_VERSION=v0.3.0
-            export TREETOP_REST_IMAGE=ghcr.io/treetop-policy-engine/treetop-rest@sha256:69d8cde73510f0219a0359f5baa5cf049f98b8eab87148540e72ac385725c772
+            export TREETOP_REST_VERSION=v0.4.0
+            export TREETOP_REST_IMAGE=ghcr.io/treetop-policy-engine/treetop-rest@sha256:108f8628ea56de9f37ccc740251af358fcc4b4d32f55898630d83380fdff8f17
             docker compose -f docker-compose.integration.yml pull
             uv run --locked --group integration pytest tests/test_integration.py -m integration
           else

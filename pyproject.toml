@@ -6,16 +6,23 @@ authors = [{ name = "Terje Kvernes", email = "terje@kvernes.no" }]
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["httpx>=0.28.1,<0.29.0"]
+dependencies = ["httpx>=0.28.1,<0.30.0"]
 
 [project.optional-dependencies]
 dev = [
     "basedpyright>=1.40.2",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
-    "pytest-codspeed>=5.0.4",
+    "pytest-codspeed>=5.1.0",
     "pytest-httpx>=0.36.2",
 ]
+
+[dependency-groups]
+integration = ["httpx>=0.29.0", "pytest>=9.2.0"]
+
+# pytest-httpx 0.36.2 requires HTTPX 0.28. Test 0.29 against the real server.
+[tool.uv]
+conflicts = [[{ extra = "dev" }, { group = "integration" }]]
 
 [build-system]
 requires = ["hatchling>=1.33.0"]

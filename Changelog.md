@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Support HTTPX 0.29 and run the live integration suite with it. Keep
+  HTTPX 0.28.1 for mock tests because pytest-httpx 0.36.2 requires 0.28.
+- Refresh idna, pytest-codspeed, the Python fixture image and pinned setup-uv
+  and CodSpeed actions.
+
 ## [0.1.2] - 2026-11-25
 
 ### Changed

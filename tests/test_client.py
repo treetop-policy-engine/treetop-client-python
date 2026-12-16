@@ -1121,3 +1121,48 @@ def test_authorization_rejects_response_mismatch(httpx_mock: HTTPXMock, method: 
             _ = asyncio.run(client.aauthorize_detailed(make_req()))
     asyncio.run(client.aclose())
     client.close()
+
+
+@pytest.mark.parametrize("url", [
+    "ftp://example.com", "relative", "https://user:password@example.com",
+    "https://example.com/?query=value", "https://example.com/#fragment",
+])
+def test_reject_invalid_base_url(url: str) -> None:
+    with pytest.raises(ValueError, match="base URL"):
+        _ = TreeTopClient(url)
+
+
+@pytest.mark.parametrize("as_json", [True, False])
+def test_remote_http_rejects_upload_tokens(httpx_mock: HTTPXMock, as_json: bool) -> None:
+    client = TreeTopClient("http://test.example")
+    with pytest.raises(ValueError, match="require HTTPS"):
+        _ = client.upload_policies("", upload_token="sample", as_json=as_json)
+    with pytest.raises(ValueError, match="require HTTPS"):
+        _ = asyncio.run(client.aupload_schema("{}", upload_token="sample", as_json=as_json))
+    assert not httpx_mock.get_requests()
+
+
+@pytest.mark.parametrize(("url", "opt_in"), [
+    ("http://localhost", False),
+    ("http://127.0.0.2", False),
+    ("http://[::1]", False),
+    ("https://test.example", False),
+    ("http://test.example", True),
+])
+def test_upload_token_transport(httpx_mock: HTTPXMock, url: str, opt_in: bool) -> None:
+    client = TreeTopClient(url, danger_allow_insecure_uploads=opt_in)
+    for path in ("schema", "policies"):
+        httpx_mock.add_response(
+            method="POST", url=f"{url}/api/v1/{path}",
+            match_headers={"X-Upload-Token": "sample"}, status_code=403,
+        )
+    with pytest.raises(httpx.HTTPStatusError):
+        _ = client.upload_schema("{}", upload_token="sample")
+    with pytest.raises(httpx.HTTPStatusError):
+        _ = asyncio.run(client.aupload_policies("", upload_token="sample", as_json=True))
+
+
+def test_invalid_token_is_rejected_without_echo(httpx_mock: HTTPXMock) -> None:
+    with pytest.raises(ValueError, match="^Invalid upload token$"):
+        _ = TreeTopClient().upload_schema("{}", upload_token="invalid\nvalue")
+    assert not httpx_mock.get_requests()

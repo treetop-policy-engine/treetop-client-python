@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Sequence
+from ipaddress import ip_address
 from threading import Lock
 from typing import Final, cast
 from urllib.parse import quote
@@ -50,6 +51,15 @@ def _policy_query_params(
     return httpx.QueryParams(tuple(items)) if items else None
 
 
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 class TreeTopClient:
     def __init__(
         self,
@@ -58,7 +68,29 @@ class TreeTopClient:
         limits: httpx.Limits | None = None,
         timeout: float | httpx.Timeout = 5.0,
         verify: bool | str = True,
+        danger_allow_insecure_uploads: bool = False,
     ):
+        """Use HTTPS for credentialed uploads outside loopback.
+
+        Set danger_allow_insecure_uploads=True only for isolated HTTP tests.
+        """
+        try:
+            url = httpx.URL(base_url)
+        except httpx.InvalidURL:
+            raise ValueError("Invalid Treetop base URL") from None
+        if (
+            url.scheme not in ("http", "https")
+            or not url.host
+            or url.userinfo
+            or url.query
+            or url.fragment
+        ):
+            raise ValueError("Expected an HTTP(S) base URL without credentials, query or fragment")
+        self._upload_token_allowed: bool = (
+            url.scheme == "https"
+            or _is_loopback(url.host)
+            or danger_allow_insecure_uploads is True
+        )
         self._base_url: str = base_url
         self._limits: httpx.Limits = limits or _DEFAULT_LIMITS
         self._timeout: float | httpx.Timeout = timeout
@@ -107,8 +139,8 @@ class TreeTopClient:
                     self._async_client = client
         return client
 
-    @staticmethod
     def _build_headers(
+        self,
         correlation_id: str | None = None,
         upload_token: str | None = None,
         content_type: str | None = None,
@@ -120,6 +152,14 @@ class TreeTopClient:
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
         if upload_token:
+            if not self._upload_token_allowed:
+                raise ValueError("Upload tokens require HTTPS outside loopback")
+            if (
+                not upload_token.isascii()
+                or not upload_token.isprintable()
+                or upload_token.strip() != upload_token
+            ):
+                raise ValueError("Invalid upload token")
             headers["X-Upload-Token"] = upload_token
         if content_type:
             headers["Content-Type"] = content_type

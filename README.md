@@ -14,7 +14,7 @@ Python ≥ 3.12, zero runtime deps beyond HTTPX.
 - **Type Safe**: Fully type-hinted dataclasses for requests and responses
 - **Version Tracking**: Access policy version information (hash and loaded_at timestamp)
 - **Treetop REST 0.4.0**: One strict contract with complete state versions and operational metadata.
-  REST 0.4.0 requires rebuilt and re-signed archives. The Python API is unchanged.
+  REST 0.4.0 requires rebuilt and re-signed archives. See the 0.2.0 upload transport changes below.
   See [MIGRATION.md](MIGRATION.md).
 - **Request Context**: Pass request-scoped Cedar context attributes during authorization
 
@@ -282,6 +282,10 @@ raw_schema = client.get_schema(raw=True)
 client.upload_policies("permit (...);", upload_token="server-token")
 client.upload_schema('{"": {}}', upload_token="server-token", as_json=True)
 ```
+
+Use HTTPS for tokens outside localhost and loopback IPs. For isolated tests only,
+`TreeTopClient("http://test.example", danger_allow_insecure_uploads=True)` permits
+plaintext tokens. Use an HTTP(S) base URL without credentials, query or fragment.
 
 ## Notes
 

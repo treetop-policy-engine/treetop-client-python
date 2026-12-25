@@ -41,6 +41,13 @@ def _requests_to_api(
     return [request.to_api() if isinstance(request, Request) else request for request in requests]
 
 
+def _user_policies_path(user: str) -> str:
+    # URL quoting preserves dot segments, which clients can resolve as navigation.
+    if user in ("", ".", ".."):
+        raise ValueError("Expected a nonempty user ID other than '.' or '..'")
+    return f"{Endpoint.POLICIES.value}/{quote(user, safe='')}"
+
+
 def _policy_query_params(
     groups: Sequence[str], namespaces: Sequence[str], *, raw: bool
 ) -> httpx.QueryParams | None:
@@ -146,16 +153,17 @@ class TreeTopClient:
         content_type: str | None = None,
     ) -> dict[str, str] | None:
         """Build headers for the request, including a correlation ID if provided."""
-        if not correlation_id and not upload_token and not content_type:
+        if not correlation_id and upload_token is None and not content_type:
             return None
         headers: dict[str, str] = {}
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
-        if upload_token:
+        if upload_token is not None:
             if not self._upload_token_allowed:
                 raise ValueError("Upload tokens require HTTPS outside loopback")
             if (
-                not upload_token.isascii()
+                not upload_token
+                or not upload_token.isascii()
                 or not upload_token.isprintable()
                 or upload_token.strip() != upload_token
             ):
@@ -462,7 +470,7 @@ class TreeTopClient:
         """List policies matching a user, optionally as raw Cedar DSL."""
         params = _policy_query_params(groups, namespaces, raw=raw)
         resp = self._sync_get(
-            f"{Endpoint.POLICIES.value}/{quote(user, safe='')}",
+            _user_policies_path(user),
             params=params,
         ).raise_for_status()
         if raw:
@@ -481,7 +489,7 @@ class TreeTopClient:
         params = _policy_query_params(groups, namespaces, raw=raw)
         resp = (
             await self._async_get(
-                f"{Endpoint.POLICIES.value}/{quote(user, safe='')}",
+                _user_policies_path(user),
                 params=params,
             )
         ).raise_for_status()

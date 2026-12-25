@@ -1,5 +1,12 @@
 # Migration guide
 
+## Unreleased client validation
+
+Use a nonempty user ID other than `.` or `..` for sync and async policy
+lookups. These values can change the URL path during HTTP processing.
+Slashes within IDs are still encoded. To omit an upload token, pass
+`None` or leave it out. An explicitly empty string now raises `ValueError`.
+
 ## Python 0.2.0 upload transport
 
 Use an absolute HTTP(S) base URL without embedded credentials, query or fragment.

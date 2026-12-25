@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Both clients reject empty, `.` and `..` user IDs before policy lookups.
+  Use a user ID that identifies a single URL segment. Use `get_policies`
+  or `aget_policies` to download all policies.
+- An explicit empty upload token raises `ValueError`. Pass the exact server
+  token or omit the argument to send no upload header.
+
 ## [0.2.0] - 2026-12-16
 
 ### Security

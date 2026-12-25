@@ -1166,3 +1166,46 @@ def test_invalid_token_is_rejected_without_echo(httpx_mock: HTTPXMock) -> None:
     with pytest.raises(ValueError, match="^Invalid upload token$"):
         _ = TreeTopClient().upload_schema("{}", upload_token="invalid\nvalue")
     assert not httpx_mock.get_requests()
+
+
+@pytest.mark.parametrize("user", ["", ".", ".."])
+@pytest.mark.parametrize("raw", [False, True])
+def test_policy_lookup_rejects_ambiguous_paths(user: str, raw: bool, httpx_mock: HTTPXMock):
+    client = TreeTopClient()
+    try:
+        with pytest.raises(ValueError, match="user"):
+            _ = client.list_policies(user, raw=raw)
+    finally:
+        client.close()
+
+    async def check_async() -> None:
+        client = TreeTopClient()
+        try:
+            with pytest.raises(ValueError, match="user"):
+                _ = await client.alist_policies(user, raw=raw)
+        finally:
+            await client.aclose()
+
+    asyncio.run(check_async())
+    assert not httpx_mock.get_requests()
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_empty_upload_token_is_invalid(as_json: bool, httpx_mock: HTTPXMock):
+    client = TreeTopClient()
+    try:
+        with pytest.raises(ValueError, match="Invalid upload token"):
+            _ = client.upload_policies("policy", upload_token="", as_json=as_json)
+    finally:
+        client.close()
+
+    async def check_async() -> None:
+        client = TreeTopClient()
+        try:
+            with pytest.raises(ValueError, match="Invalid upload token"):
+                _ = await client.aupload_schema("schema", upload_token="", as_json=as_json)
+        finally:
+            await client.aclose()
+
+    asyncio.run(check_async())
+    assert not httpx_mock.get_requests()

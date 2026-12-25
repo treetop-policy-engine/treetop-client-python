@@ -360,8 +360,30 @@ def test_schema_revision_is_distinct_from_authorization_generation():
             _ = SchemaVersion.from_api(data)
 
 
-@pytest.mark.parametrize("decision,policy_id", [("Allow", ""), ("Deny", "permit")])
+@pytest.mark.parametrize("decision,policy_id", [("Allow", ""), ("Allow", " \u2003"), ("Deny", " "), ("Deny", "permit")])
 def test_brief_decision_rejects_inconsistent_policy_id(decision: str, policy_id: str):
     with pytest.raises(ValueError):
         _ = AuthorizedResponseBrief.from_api({"decision": decision, "policy_id": policy_id,
             "version": {"hash":"h", "loaded_at":"2026-09-06T00:00:00Z", "label_set":None, "generation":0}})
+
+
+@pytest.mark.parametrize("blank", ["", " ", "\u2003"])
+def test_rejects_blank_version_hashes(blank: str):
+    from treetop_client.models import SchemaVersion
+
+    data: JsonObject = {
+        "hash": blank, "loaded_at": "2026-09-06T00:00:00Z", "label_set": None, "generation": 0,
+    }
+    with pytest.raises(ValueError):
+        _ = PolicyVersion.from_api(data)
+    with pytest.raises(ValueError):
+        _ = SchemaVersion.from_api(data)
+
+
+def test_detailed_allow_rejects_blank_cedar_id():
+    with pytest.raises(ValueError):
+        _ = AuthorizedResponseDetailed.from_api({
+            "decision": "Allow",
+            "policy": [{"literal": "permit (...);", "json": {}, "cedar_id": " \u2003"}],
+            "version": {"hash": "h", "loaded_at": "2026-09-06T00:00:00Z", "label_set": None, "generation": 0},
+        })

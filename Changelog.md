@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
+- Reject blank policy and schema hashes, brief Allow policy IDs, and detailed
+  permit Cedar IDs. Supply nonblank metadata in servers and test fixtures.
 - Both clients reject empty, `.` and `..` user IDs before policy lookups.
   Use a user ID that identifies a single URL segment. Use `get_policies`
   or `aget_policies` to download all policies.

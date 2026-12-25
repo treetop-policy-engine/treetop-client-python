@@ -417,8 +417,11 @@ class AuthorizedResponseBrief:
     version: PolicyVersion
 
     def __post_init__(self) -> None:
-        if (self.decision is Decision.ALLOW) != bool(self.policy_id):
-            raise ValueError("Allow requires a policy ID; Deny requires an empty ID")
+        if self.decision is Decision.ALLOW:
+            if not self.policy_id.strip():
+                raise ValueError("Allow requires a nonblank policy ID")
+        elif self.policy_id:
+            raise ValueError("Deny requires an empty policy ID")
 
     @classmethod
     def from_api(cls, data: JsonObject) -> AuthorizedResponseBrief:
@@ -458,7 +461,7 @@ class PermitPolicy:
             data.get("annotation_id"), field_name="annotation_id"
         )
         cedar_id = _expect_str(data["cedar_id"], field_name="cedar_id")
-        if not literal or not cedar_id:
+        if not literal or not cedar_id.strip():
             raise ValueError("permit policy requires a nonempty literal and Cedar ID")
         return cls(
             literal=literal,
@@ -478,6 +481,8 @@ class PolicyVersion:
     generation: int
 
     def __post_init__(self) -> None:
+        if not self.hash.strip():
+            raise ValueError("policy version requires a nonblank hash")
         generation = self.generation
         if type(generation) is not int or not 0 <= generation <= (1 << 64) - 1:
             raise ValueError("version generation must be an unsigned 64-bit integer")
@@ -604,6 +609,10 @@ class SchemaVersion:
 
     hash: str
     loaded_at: datetime
+
+    def __post_init__(self) -> None:
+        if not self.hash.strip():
+            raise ValueError("schema version requires a nonblank hash")
 
     @classmethod
     def from_api(cls, data: JsonObject) -> SchemaVersion:

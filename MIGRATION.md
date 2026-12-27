@@ -11,6 +11,13 @@ Ensure server responses and fixtures use nonblank policy and schema hashes,
 brief Allow policy IDs and detailed permit Cedar IDs. Keep brief Deny IDs
 exactly empty. Reject access if response validation fails.
 
+For brief and detailed authorization responses, send only `result` on success
+and only a string `error` on failure. Omit the unused key from JSON fixtures
+and server output, including `"error": null`. When constructing
+`AuthorizeResultBrief` or `AuthorizeResultDetailed` directly, supply a decision
+for `status="success"` or an error for `status="failed"` and leave the other
+argument at its default. Inconsistent items now raise `ValueError` immediately.
+
 ## Python 0.2.0 upload transport
 
 Use an absolute HTTP(S) base URL without embedded credentials, query or fragment.

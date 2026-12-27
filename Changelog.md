@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
+- Successful authorization items must omit `error`, even when null. A failed
+  item must omit `result`. Direct construction of contradictory result objects
+  now raises `ValueError`.
 - Reject blank policy and schema hashes, brief Allow policy IDs, and detailed
   permit Cedar IDs. Supply nonblank metadata in servers and test fixtures.
 - Both clients reject empty, `.` and `..` user IDs before policy lookups.
@@ -16,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or `aget_policies` to download all policies.
 - An explicit empty upload token raises `ValueError`. Pass the exact server
   token or omit the argument to send no upload header.
+
+### Changed
+
+- Reject impossible batch counts before constructing individual decisions
+  or detailed permit policies. Valid batches still verify every outcome.
 
 ## [0.2.0] - 2026-12-16
 

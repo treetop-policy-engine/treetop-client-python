@@ -7,6 +7,10 @@ from treetop_client.models import (
     Action,
     AuthorizedResponseDetailed,
     AuthorizedResponseBrief,
+    AuthorizeResponseBrief,
+    AuthorizeResponseDetailed,
+    AuthorizeResultBrief,
+    AuthorizeResultDetailed,
     ContextValue,
     Decision,
     Group,
@@ -324,7 +328,6 @@ def test_old_decision_shapes_and_typo_alias_are_rejected(decision: JsonValue):
 
 @pytest.mark.parametrize("field,value", [("successful",0), ("failed",1), ("index",1), ("generation",1)])
 def test_batch_rejects_inconsistent_current_metadata(field: str, value: int):
-    from treetop_client.models import AuthorizeResponseBrief
     version: JsonObject = {"hash":"h","loaded_at":"2026-09-05T00:00:00Z","label_set":None,"generation":0}
     result_version: JsonObject = dict(version)
     entry: JsonObject = {"index":0,"status":"success","result":{"decision":"Allow","policy_id":"p","version":result_version}}
@@ -339,8 +342,74 @@ def test_batch_rejects_inconsistent_current_metadata(field: str, value: int):
         _ = AuthorizeResponseBrief.from_api(batch)
 
 
+@pytest.mark.parametrize("response_type", [AuthorizeResponseBrief, AuthorizeResponseDetailed])
+@pytest.mark.parametrize("error", [None, "", "unexpected"])
+def test_success_rejects_any_error_field(
+    response_type: type[AuthorizeResponseBrief] | type[AuthorizeResponseDetailed], error: str | None,
+):
+    version: JsonObject = {"hash": "h", "loaded_at": "2026-09-06T00:00:00Z", "label_set": None, "generation": 0}
+    result: JsonObject = {"decision": "Allow", "version": version}
+    if response_type is AuthorizeResponseBrief:
+        result["policy_id"] = "p"
+    else:
+        result["policy"] = [{"literal": "permit (...);", "json": {}, "cedar_id": "p"}]
+    with pytest.raises(ValueError, match="successful result"):
+        _ = response_type.from_api({
+            "results": [{"index": 0, "status": "success", "result": result, "error": error}],
+            "version": version, "successful": 1, "failed": 0,
+        })
+
+
+def test_authorization_item_subclasses_still_receive_keyword_arguments() -> None:
+    class CustomItem(AuthorizeResultBrief):
+        def __init__(
+            self, *, index: int, id: str | None, status: str,
+            result: AuthorizedResponseBrief | None = None, error: str | None = None,
+        ):
+            super().__init__(index=index, id=id, status=status, result=result, error=error)
+
+    item = CustomItem.from_api({"index": 0, "status": "failed", "error": "failed"})
+    assert isinstance(item, CustomItem)
+    assert item.is_failed()
+    assert not item.is_allowed()
+
+
+def test_direct_failed_item_cannot_expose_allow() -> None:
+    version = PolicyVersion.from_api({
+        "hash": "h", "loaded_at": "2026-09-06T00:00:00Z", "label_set": None, "generation": 0,
+    })
+    allow = AuthorizedResponseBrief(Decision.ALLOW, "p", version)
+    with pytest.raises(ValueError, match="failed result"):
+        _ = AuthorizeResultBrief(index=0, id=None, status="failed", result=allow, error="failed")
+
+
+@pytest.mark.parametrize("status", ["success", "failed", "unknown"])
+def test_direct_item_requires_consistent_status_and_payload(status: str) -> None:
+    for item in [AuthorizeResultBrief, AuthorizeResultDetailed]:
+        with pytest.raises(ValueError, match="result requires"):
+            _ = item(index=0, id=None, status=status)
+
+
+@pytest.mark.parametrize("successful,failed", [(0, 0), (1, 1), (-1, 2), (2, -1)])
+def test_impossible_counts_rejected_before_decoding_items(successful: int, failed: int) -> None:
+    for response_type in [AuthorizeResponseBrief, AuthorizeResponseDetailed]:
+        with pytest.raises(ValueError, match="batch result counts"):
+            _ = response_type.from_api({
+                "results": [None], "successful": successful, "failed": failed,
+            })
+
+
+def test_counts_must_also_match_actual_item_statuses() -> None:
+    version: JsonObject = {"hash": "h", "loaded_at": "2026-09-06T00:00:00Z", "label_set": None, "generation": 0}
+    for response_type in [AuthorizeResponseBrief, AuthorizeResponseDetailed]:
+        with pytest.raises(ValueError, match="batch result counts"):
+            _ = response_type.from_api({
+                "results": [{"index": 0, "status": "failed", "error": "failed"}],
+                "version": version, "successful": 1, "failed": 0,
+            })
+
+
 def test_all_allowed_rejects_empty_and_failed_batches():
-    from treetop_client.models import AuthorizeResponseBrief
     version: JsonObject = {"hash":"h","loaded_at":"2026-09-05T00:00:00Z","label_set":None,"generation":0}
     empty = AuthorizeResponseBrief.from_api({"results":[],"version":version,"successful":0,"failed":0})
     failed = AuthorizeResponseBrief.from_api({"results":[{"index":0,"status":"failed","error":"evaluation failed"}],"version":version,"successful":0,"failed":1})

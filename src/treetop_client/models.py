@@ -864,16 +864,13 @@ def _authorize_result_fields(
         else None
     )
     status = _expect_str(get("status"), field_name="status")
-    error_blob = get("error")
-    error = (
-        _expect_str(error_blob, field_name="error") if error_blob is not None else None
-    )
     if status == "success":
-        if "result" not in data or error is not None:
+        if "result" not in data or "error" in data:
             raise ValueError("successful result requires a decision and no error")
-    elif status != "failed" or "result" in data or error is None:
+        return index, result_id, status, None
+    if status != "failed" or "result" in data or "error" not in data:
         raise ValueError("failed result requires an error and no decision")
-    return index, result_id, status, error
+    return index, result_id, status, _expect_str(get("error"), field_name="error")
 
 
 @dataclass(slots=True, frozen=True)
@@ -885,6 +882,13 @@ class AuthorizeResultBase(Generic[ResultT]):
     status: str
     result: ResultT | None = None
     error: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.status == "success":
+            if self.result is None or self.error is not None:
+                raise ValueError("successful result requires a decision and no error")
+        elif self.status != "failed" or self.result is not None or not isinstance(self.error, str):
+            raise ValueError("failed result requires an error and no decision")
 
     def is_success(self) -> bool:
         """Check if this result is successful."""
@@ -924,10 +928,12 @@ class AuthorizeResultBrief(AuthorizeResultBase[AuthorizedResponseBrief]):
         index, result_id, status, error = _authorize_result_fields(data)
 
         result = None
-        if status == "success" and "result" in data:
+        if status == "success":
             result_blob = _expect_dict(data.get("result"), field_name="result")
             result = AuthorizedResponseBrief.from_api(result_blob)
 
+        if cls is AuthorizeResultBrief:
+            return cls(index, result_id, status, result, error)
         return cls(index=index, id=result_id, status=status, result=result, error=error)
 
 
@@ -940,10 +946,12 @@ class AuthorizeResultDetailed(AuthorizeResultBase[AuthorizedResponseDetailed]):
         index, result_id, status, error = _authorize_result_fields(data)
 
         result = None
-        if status == "success" and "result" in data:
+        if status == "success":
             result_blob = _expect_dict(data.get("result"), field_name="result")
             result = AuthorizedResponseDetailed.from_api(result_blob)
 
+        if cls is AuthorizeResultDetailed:
+            return cls(index, result_id, status, result, error)
         return cls(index=index, id=result_id, status=status, result=result, error=error)
 
     @property
@@ -1047,26 +1055,28 @@ class AuthorizeResponseBase(Generic[T]):
         )
 
 
+def _batch_payload(data: JsonObject) -> tuple[JsonArray, int, int]:
+    """Reject impossible counts before building decision and policy objects."""
+    results = _expect_list(data.get("results"), field_name="results")
+    successful = _expect_int(data.get("successful"), field_name="successful")
+    failed = _expect_int(data.get("failed"), field_name="failed")
+    if successful < 0 or failed < 0 or successful + failed != len(results):
+        raise ValueError("batch result counts must match the returned results")
+    return results, successful, failed
+
+
 @dataclass(slots=True, frozen=True)
 class AuthorizeResponseBrief(AuthorizeResponseBase[AuthorizeResultBrief]):
     """Batch response from the authorize endpoint (brief detail level)."""
 
     @classmethod
     def from_api(cls, data: JsonObject) -> AuthorizeResponseBrief:
-        results_blob = data.get("results")
-        if isinstance(results_blob, list):
-            results = [
-                AuthorizeResultBrief.from_api(
-                    _expect_dict(entry, field_name="result entry")
-                )
-                for entry in results_blob
-            ]
-        else:
-            raise ValueError("results must be an array")
+        results_blob, successful, failed = _batch_payload(data)
+        results = [
+            AuthorizeResultBrief.from_api(_expect_dict(entry, field_name="result entry"))
+            for entry in results_blob
+        ]
         version = PolicyVersion.from_api(_expect_dict(data.get("version"), field_name="version"))
-        successful = _expect_int(data.get("successful"), field_name="successful")
-        failed = _expect_int(data.get("failed"), field_name="failed")
-
         return cls(
             results=results, version=version, successful=successful, failed=failed
         )
@@ -1078,20 +1088,12 @@ class AuthorizeResponseDetailed(AuthorizeResponseBase[AuthorizeResultDetailed]):
 
     @classmethod
     def from_api(cls, data: JsonObject) -> AuthorizeResponseDetailed:
-        results_blob = data.get("results")
-        if isinstance(results_blob, list):
-            results = [
-                AuthorizeResultDetailed.from_api(
-                    _expect_dict(entry, field_name="result entry")
-                )
-                for entry in results_blob
-            ]
-        else:
-            raise ValueError("results must be an array")
+        results_blob, successful, failed = _batch_payload(data)
+        results = [
+            AuthorizeResultDetailed.from_api(_expect_dict(entry, field_name="result entry"))
+            for entry in results_blob
+        ]
         version = PolicyVersion.from_api(_expect_dict(data.get("version"), field_name="version"))
-        successful = _expect_int(data.get("successful"), field_name="successful")
-        failed = _expect_int(data.get("failed"), field_name="failed")
-
         return cls(
             results=results, version=version, successful=successful, failed=failed
         )
